@@ -1,0 +1,60 @@
+
+name: Decode Origin Tool and NotiVault
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download JADX
+        run: |
+          wget -q https://github.com/skylot/jadx/releases/download/v1.5.1/jadx-1.5.1.zip -O jadx.zip
+          unzip -q jadx.zip -d jadx
+          chmod +x jadx/bin/jadx
+
+      - name: Download APKTool
+        run: |
+          wget -q https://raw.githubusercontent.com/iBotPeaches/Apktool/master/scripts/linux/apktool -O apktool
+          wget -q https://bitbucket.org/iBotPeaches/apktool/downloads/apktool_2.10.0.jar -O apktool.jar
+          chmod +x apktool
+
+      - name: Check APK files
+        run: |
+          test -f apks/origin.apk
+          test -f apks/notivault.apk
+
+      - name: Decode Origin Tool
+        run: |
+          java -jar apktool.jar d apks/origin.apk -o decoded/origin -f
+          jadx/bin/jadx -d decoded/origin-java apks/origin.apk
+
+      - name: Decode NotiVault
+        run: |
+          java -jar apktool.jar d apks/notivault.apk -o decoded/notivault -f
+          jadx/bin/jadx -d decoded/notivault-java apks/notivault.apk
+
+      - name: Package decoded sources
+        run: |
+          zip -qr decoded-apks.zip decoded/
+
+      - name: Upload decoded sources
+        uses: actions/upload-artifact@v4
+        with:
+          name: decoded-origin-notivault
+          path: decoded-apks.zip
+          retention-days: 7
